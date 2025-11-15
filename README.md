@@ -10,7 +10,7 @@ midi-reader is a C/C++ unit used to read and parse MIDI frames comming from a fi
 - user can set a callback function, invoked when a MIDI frame is validated
 - BSD licensed
 
-Current version is 1.02 (November, 2025).
+Current version is 102 (November, 2025).
 
 ## How to use
 
@@ -29,9 +29,9 @@ In the following example, two MIDI-in sources are merged, the active sensing fra
 
 ### Types
 
-midi_frame_state_t: return code of some functions (state of a MIDI frame). See function "midi_frame_push".
+midi_frame_state_t: return code of some functions (state of a MIDI frame).
 
-midi_frame_t: a MIDI frame being parsed.
+midi_frame_t: MIDI frame data and length.
 
 midi_frames_t: an array of midi_frame_t.
 
@@ -40,7 +40,7 @@ midi_reader_flags_t: flags for the MIDI reader,
 - MIDIR_EXPAND: expand running-status frames
 - MIDIR_DUMPHEX: dump in hex format, not binary
 
-midi_reader_t: the reader type; it stores some flags, an array of already read MIDI frames, the file descriptor to the MIDI device and an optional file descriptor to dump MIDI frames to.
+midi_reader_t: the reader type; it stores some flags, an array of already read MIDI frames, the file descriptor to the MIDI device and an optional file descriptor to dump MIDI frames to. It also has some MIDI-in sources.
 
 midi_reader_callback_t: prototype of a user callback function, called every time a valid MIDI frame is available. See "midi_reader_set_callback".
 
@@ -48,10 +48,11 @@ midi_reader_callback_t: prototype of a user callback function, called every time
 
 Get the version of the library as a 3-digits number (100, 101,..).
 
-### midi_reader_init void
+### midi_reader_init
 
-Initialize a MIDI reader with some flags. 'to_skip' may be NULL or a pointer to a ZERO-terminated array of status bytes: frames starting with one of these bytes will be skipped.
-User should at least call "midi_reader_add_source" after this, then "midi_reader_get_next" or "midi_frame_push" to read MIDI frames.
+Initialize a MIDI reader with some flags. 'to_skip' may be NULL or a pointer to a ZERO-terminated array of status bytes; frames starting with one of these bytes will be skipped.
+
+User should at least call "midi_reader_add_source" after this, then "midi_reader_get_next" to read MIDI frames.
 
 ### midi_reader_add_source
 
@@ -67,7 +68,7 @@ Passing a positive descriptor to this function will enable dump of all MIDI fram
 
 ### midi_reader_set_callback
 
-Record a user callback function, called every time a valid MIDI frame is received (there is an optional user argument).
+Record a user callback function, called every time a valid MIDI frame is received and not skipped (there is an optional user argument).
 
 When it returns true, the frame is NOT stored in the internal queue and so will not appear in a call to "midi_reader_get_next". When it returns false, the frame is also stored in the queue. The callback is invoked even if the internal queue is full, but in this last case (false) you should periodically call "midi_reader_clear_queue".
 
@@ -77,7 +78,7 @@ Close a MIDI reader. Note that "midi_reader_get_next" may be called after this u
 
 ### midi_reader_poll
 
-Returns -1 if the midi device is no more readable (closed, IO error..), 0 if there is no byte to read now, else 1.
+Check if some MIDI-in source has data available for reading ("midi_reader_update" should then be called). Returns 1 if yes, 0 if no, and -1 if some error occurred so that the result is unknown.
 
 ### midi_frame_reset
 
@@ -101,7 +102,7 @@ Remove all frames already read and stored in the internal queue, but not the cur
 
 ### midi_frame_expand_running
 
-Expand a running-status MIDI frame (0x90 a b c d -> 0x90 a b 0x90 c d for example). Does nothing for non running-status ones. May return false on error, for example if there was not enough room available into the frame, but this should not occur.
+Expand a running-status MIDI frame (0x90 a b c d -> 0x90 a b 0x90 c d for example). Does nothing for non running-status ones. May return false on error, for example if there was not enough room available into the frame, but this should not occur very often.
 
 ## Author
 

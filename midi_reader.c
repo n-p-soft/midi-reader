@@ -390,11 +390,8 @@ void
 midi_reader_clear_queue (midi_reader_t *reader)
 {
 	if (reader->frames.len > 0) {
-		memcpy (&reader->frames.frames[0],
-			&reader->frames.frames[reader->frames.len],
-			sizeof (midi_frame_t));
-		reader->frames.len = 0;
-		reader->frames.offset = 0;
+		memset (&reader->frames, 0,
+			sizeof (midi_frames_t));
 	}
 }
 
