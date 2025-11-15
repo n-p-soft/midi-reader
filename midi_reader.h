@@ -112,7 +112,6 @@ typedef struct midi_reader_t
 	const unsigned char *to_skip; /* status bytes to skip */
 	midi_reader_callback_t callback; /* callback function */
 	void *user_data; /* user data for callback */
-	midi_frame_t cbf; /* callback frame */
 } midi_reader_t;
 
 /* list of possible MIDI frames length indexed by the status byte.
@@ -162,6 +161,8 @@ midi_reader_set_dump_fd (midi_reader_t *reader, int fd);
  * "midi_reader_clear_queue" so that the internal queue get not full.
  * That is, when a callback is set and a MIDI frame is validated, the callback
  * is invoked AND the frame is stored in the internal queue.
+ * The callback occurs just before dumping the frame, so the data may be
+ * properly changed.
  */
 void
 midi_reader_set_callback (midi_reader_t *reader,

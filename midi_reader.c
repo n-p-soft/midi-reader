@@ -242,16 +242,15 @@ midi_frame_process (midi_reader_t *reader, midi_frame_t *mf, int src)
 	}
 	if (reader->flags & MIDIR_EXPAND)
 		midi_frame_expand_running (mf);
-	if (reader->dumpfd > 0) {
+	if (reader->callback) {
+		if (reader->callback (mf, reader->user_data))
+			return (MIDIF_SKIPPED);
+	}
+	if (reader->dumpfd > 0 && mf->len > 0) {
 		if (reader->flags & MIDIR_DUMPHEX)
 			midi_frame_dump (reader->dumpfd, mf);
 		else
 			dprintf (reader->dumpfd, (char*) mf->data, mf->len);
-	}
-	if (reader->callback) {
-		memcpy (&reader->cbf, mf, sizeof (midi_frame_t));
-		if (reader->callback (&reader->cbf, reader->user_data))
-			return (MIDIF_SKIPPED);
 	}
 	return (MIDIF_COMPLETE);
 }

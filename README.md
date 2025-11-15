@@ -76,7 +76,9 @@ Passing a positive descriptor to this function will enable dump of all MIDI fram
 
 Record a user callback function, called every time a valid MIDI frame is received and not skipped (there is an optional user argument).
 
-When it returns true, the frame is NOT stored in the internal queue and so will not appear in a call to "midi_reader_get_next". When it returns false, the frame is also stored in the queue. The callback is invoked even if the internal queue is full, but in this last case (false) you should periodically call "midi_reader_clear_queue".
+When it returns true, the frame is NOT stored in the internal queue and so will not appear in a call to "midi_reader_get_next" and will NOT be dump'ed. When it returns false, the frame is stored in the queue and dump'ed. The callback is invoked even if the internal queue is full, but in this last case (false) you should periodically call "midi_reader_clear_queue".
+
+The callback occurs just before dumping the frame, so the data may be properly changed.
 
 ### midi_reader_close
 
