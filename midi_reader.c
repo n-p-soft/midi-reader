@@ -1,0 +1,425 @@
+/*-
+ * Copyright (c) 2025 Nicolas Provost <dev@nicolas-provost.fr>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+ * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+ * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+ * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+ * SUCH DAMAGE.
+ */
+
+#include <stdio.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <poll.h>
+#include <string.h>
+#include "midi_reader.h"
+
+int
+midi_reader_get_version ()
+{
+	return (MIDI_READER_VERSION);
+}
+
+static int
+midi_reader_poll_src (midi_reader_t *reader, int *src)
+{
+	*src = -1;
+	if (reader == NULL || reader->nsources == 0)
+		return (-1);
+	else {
+		struct pollfd pfd[MIDI_READER_IN_MAX];
+		int r, i;
+
+		for (i = 0; i < reader->nsources; i++) {
+			pfd[i].fd = reader->sources[i].fd;
+			pfd[i].events = POLLIN | POLLPRI;
+			pfd[i].revents = 0;
+		}
+		r = poll (pfd, reader->nsources, 0);
+		if (r <= 0)
+			return (r);
+		for (*src = 0; *src < reader->nsources; (*src)++) {
+			if (pfd[*src].revents & (POLLIN | POLLPRI))
+				break;
+		}
+		return (r);
+	}
+}
+
+int
+midi_reader_poll (midi_reader_t *reader)
+{
+	int src;
+
+	return (midi_reader_poll_src (reader, &src));
+}
+
+static void
+midi_reader_reset_source (midi_reader_t *reader, int src, bool to_close)
+{
+	if (src >= 0 && src < MIDI_READER_IN_MAX) {
+		memset (&reader->sources[src], 0,
+			sizeof (midi_reader_source_t));
+		if (to_close) {
+			close (reader->sources[src].fd);
+			reader->sources[src].fd = -1;
+		}
+		reader->sources[src].push_back = -1;
+	}
+}
+
+void
+midi_reader_init (midi_reader_t *reader, midi_reader_flags_t flags,
+			const unsigned char *to_skip)
+{
+	if (reader) {
+		memset (reader, 0, sizeof (midi_reader_t));
+		reader->flags = flags;
+		for (int i = 0; i < MIDI_READER_IN_MAX; i++)
+			midi_reader_reset_source (reader, i, false);
+		reader->dumpfd = -1;
+		reader->to_skip = to_skip;
+	}
+}
+
+bool
+midi_reader_add_source (midi_reader_t *reader, int fd)
+{
+	if (reader && fd > -1 && reader->nsources < MIDI_READER_IN_MAX) {
+		for (int i = 0; i < reader->nsources; i++) {
+			if (reader->sources[i].fd == fd)
+				return (true);
+		}
+		reader->sources[reader->nsources++].fd = fd;
+		return (true);
+	}
+	return (false);
+}
+
+bool
+midi_reader_remove_source (midi_reader_t *reader, int fd)
+{
+	int i, j;
+
+	if (reader == NULL || fd < 0 || reader->nsources == 0)
+		return (false);
+
+	for (i = 0; i < reader->nsources; i++) {
+		if (reader->sources[i].fd == fd)
+			break;
+	}
+	if (i >= reader->nsources)
+		return (false);
+	else {
+		midi_reader_reset_source (reader, i, true);
+		for (j = i + 1; j < MIDI_READER_IN_MAX; j++)
+			reader->sources[j - 1] = reader->sources[j];
+		midi_reader_reset_source (reader, j, false);
+		reader->nsources--;
+		return (true);
+	}
+}
+
+void
+midi_reader_set_dump_fd (midi_reader_t *reader, int fd)
+{
+	if (reader)
+		reader->dumpfd = fd;
+}
+
+void
+midi_reader_set_callback (midi_reader_t *reader,
+			midi_reader_callback_t cb, void *user_data)
+{
+	if (reader) {
+		reader->callback = cb;
+		reader->user_data = user_data;
+	}
+}
+
+static void
+midi_reader_read (midi_reader_t *reader)
+{
+	int r;
+	char *buf;
+
+	for (int i = 0; i < reader->nsources; i++) {
+		if (reader->sources[i].buf_len >= MIDI_READER_BUF_MAX ||
+			reader->sources[i].push_back > -1)
+			continue;
+		buf = (char*) reader->sources[i].buf;
+		r = read (reader->sources[i].fd, buf,
+			MIDI_READER_BUF_MAX - reader->sources[i].buf_len);
+		if (r > 0)
+			reader->sources[i].buf_len += r;
+	}
+}
+
+static int
+midi_reader_get_byte (midi_reader_t *reader, int src)
+{
+	int r;
+	char *buf = (char*) reader->sources[src].buf;
+
+	/* see if requested source has a push-backed byte */
+	if (reader->sources[src].push_back > -1) {
+		r = reader->sources[src].push_back;
+		reader->sources[src].push_back = -1;
+		return (r);
+	}
+
+	/* see if requested source has a buffered byte */
+	if (reader->sources[src].buf_offset >= reader->sources[src].buf_len) {
+		reader->sources[src].buf_offset = 0;
+		reader->sources[src].buf_len = 0;
+	}
+	else if (reader->sources[src].buf_len > 0 &&
+		reader->sources[src].buf_offset < reader->sources[src].buf_len)
+		return (buf[reader->sources[src].buf_offset++]);
+
+	return (-1);
+}
+
+void
+midi_frame_reset (midi_frame_t *mf)
+{
+	if (mf) {
+		mf->len = 0;
+		mf->data[0] = 0;
+	}
+}
+
+static midi_frame_state_t
+midi_frame_process (midi_reader_t *reader, midi_frame_t *mf)
+{
+	bool skipped = false;
+	const unsigned char *p;
+
+	if (reader->to_skip) {
+		for (p = reader->to_skip; *p; p++) {
+			if (mf->data[0] == *p) {
+				skipped = true;
+				break;
+			}
+		}
+	}
+	if (reader->flags & MIDIR_DEBUG) {
+		dprintf (2, "incoming frame%s ",
+				skipped ? " (skipped): " : ": ");
+		midi_frame_dump (2, mf);
+		dprintf (2, "\n");
+	}
+	if (skipped)
+		return (MIDIF_SKIPPED);
+	if (reader->flags & MIDIR_EXPAND)
+		midi_frame_expand_running (mf);
+	if (reader->dumpfd > 0) {
+		if (reader->flags & MIDIR_DUMPHEX)
+			midi_frame_dump (reader->dumpfd, mf);
+		else
+			dprintf (reader->dumpfd, (char*) mf->data, mf->len);
+	}
+	if (reader->callback) {
+		memcpy (&reader->cbf, mf, sizeof (midi_frame_t));
+		if (reader->callback (&reader->cbf, reader->user_data))
+			return (MIDIF_SKIPPED);
+	}
+	return (MIDIF_COMPLETE);
+}
+
+void
+midi_reader_close (midi_reader_t *reader)
+{
+	int i;
+
+	if (reader == NULL || reader->nsources == 0)
+		return;
+
+	for (i = 0; i < reader->nsources; i++)
+		midi_reader_reset_source (reader, i, true);
+}
+
+static void
+midi_reader_reset_source_current (midi_reader_t *reader, int src)
+{
+	midi_frame_t *mf = &reader->sources[src].current;
+
+	midi_frame_reset (mf);
+	reader->sources[src].running = 0;
+	reader->sources[src].push_back = -1;
+}
+
+static midi_frame_state_t
+midi_frame_update_one (midi_reader_t *reader, int src)
+{
+	int len;
+	int b;
+	midi_frame_t *mf = &reader->sources[src].current;
+
+	b = midi_reader_get_byte (reader, src);
+	if (b < 0)
+		return (MIDIF_NODATA);
+	else if (b > 0xFF)
+		return (MIDIF_IOERROR);
+	if (mf->len == MIDI_FRAME_MAX) {
+		/* error, too long frame */
+		return (MIDIF_ERROR);
+	}
+	if (reader->sources[src].running != 0 && (b & 0x80) != 0) {
+		reader->sources[src].push_back = b;
+		reader->sources[src].running = 0;
+		if (mf->len == 0 || ((mf->len - 1) % 2))
+			return (MIDIF_ERROR);
+		else
+			return (midi_frame_process (reader, mf));
+	}
+	if (mf->len == 0) {
+		if (b >= 0x80 && b <= 0xef)
+			reader->sources[src].running = b;
+		else
+			reader->sources[src].running = 0;
+	}
+
+	mf->data[mf->len++] = (unsigned char) b;
+	if ( ! (mf->data[0] & 0x80)) {
+		/* bad byte */
+		return (MIDIF_ERROR);
+	}
+
+	len = midi_frame_len[mf->data[0] - 0x80];
+	if (len == -0xf0 && mf->len > 1) {
+		/* system exclusive */
+		if (b == 0xf7)
+			return (midi_frame_process (reader, mf));
+	}
+	else if (reader->sources[src].running == 0 && len == mf->len)
+		return (midi_frame_process (reader, mf));
+
+	return (MIDIF_NEXT);
+}
+
+void
+midi_frame_dump (int fd, midi_frame_t *mf)
+{
+	if (fd > -1 && mf) {
+		for (int j = 0; j < mf->len; j++)
+			dprintf (fd, "%.2x ", mf->data[j]);
+	}
+}
+
+bool
+midi_reader_update (midi_reader_t *reader)
+{
+	static int start = -1;
+	midi_frame_state_t r;
+	midi_frame_t *current;
+	int src, i;
+
+	if (reader == NULL)
+		return (false);
+
+	/* read all sources */
+	midi_reader_read (reader);
+
+	/* fill the queue */
+	if (reader->frames.len > 0 &&
+		reader->frames.offset == reader->frames.len) {
+		memset (&reader->frames, 0, sizeof (midi_frames_t));
+		reader->frames.len = 0;
+		reader->frames.offset = 0;
+	}
+	++start;
+	if (start >= reader->nsources)
+		start = 0;
+	for (src = start, i = 0; i < reader->nsources; i++, src++) {
+		if (reader->frames.len == MIDI_READER_FRAMES_MAX)
+			break;
+		if (src >= reader->nsources)
+			src = 0;
+		r = midi_frame_update_one (reader, src);
+		switch (r) {
+		case MIDIF_COMPLETE:
+			current = &reader->frames.frames[reader->frames.len++];
+			memcpy (current, &reader->sources[src].current,
+				sizeof (midi_frame_t));
+			midi_reader_reset_source_current (reader, src);
+			break;
+		case MIDIF_ERROR:
+		case MIDIF_IOERROR:
+		case MIDIF_SKIPPED:
+			midi_frame_reset (current);
+			midi_reader_reset_source_current (reader, src);
+			break;
+		case MIDIF_NODATA:
+		case MIDIF_NEXT:
+			break;
+		}
+	}
+	
+	return (reader->frames.len > 0 &&
+		reader->frames.offset < reader->frames.len);
+}
+
+midi_frame_t*
+midi_reader_get_next (midi_reader_t *reader)
+{
+	if ( ! midi_reader_update (reader))
+		return (NULL);
+	else
+		return (&reader->frames.frames[reader->frames.offset++]);
+}
+
+void
+midi_reader_clear_queue (midi_reader_t *reader)
+{
+	if (reader->frames.len > 0) {
+		memcpy (&reader->frames.frames[0],
+			&reader->frames.frames[reader->frames.len],
+			sizeof (midi_frame_t));
+		reader->frames.len = 0;
+		reader->frames.offset = 0;
+	}
+}
+
+bool
+midi_frame_expand_running (midi_frame_t *mf)
+{
+	if (mf == NULL || mf->data[0] < 0x80 ||
+		(mf->data[0] > 0xef || mf->len == 3))
+		return (true);
+	else if ((mf->len - 1) % 2)
+		return (false);
+	else if (mf->len + (mf->len - 1) / 2 > MIDI_FRAME_MAX)
+		return (false);
+	else {
+		int i;
+		midi_frame_t f;
+
+		memcpy (&f, mf, sizeof (midi_frame_t));
+		midi_frame_reset (mf);
+		for (i = 1; i < f.len; i += 2) {
+			mf->data[mf->len++] = f.data[0];
+			mf->data[mf->len++] = f.data[i];
+			mf->data[mf->len++] = f.data[i+1];
+		}
+		return (true);
+	}
+}
+
