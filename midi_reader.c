@@ -237,7 +237,7 @@ midi_frame_process (midi_reader_t *reader, midi_frame_t *mf, int src)
 	if (reader->sources[src].channel > 0) {
 		if (mf->data[0] >= 0x80 && mf->data[0] <= 0xef) {
 			mf->data[0] = mf->data[0] & 0xF0;
-			mf->data[0] |= reader->sources[src].channel;
+			mf->data[0] |= reader->sources[src].channel - 1;
 		}
 	}
 	if (reader->flags & MIDIR_EXPAND)

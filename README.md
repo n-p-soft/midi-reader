@@ -12,6 +12,7 @@ midi-reader is a C/C++ unit used to read and parse MIDI frames comming from a fi
 - BSD licensed
 
 Current version is 102 (November, 2025).
+Supported operating systems: BSD, Linux.
 
 ## How to use
 
@@ -24,6 +25,10 @@ The library comes with the mididump program which is a demo tool. You can build 
 In the following example, two MIDI-in sources are merged, the active sensing frames are skipped, and the result is written to /tmp/midi (binary mode):
 
 	mididump -d /dev/midi0 -d /dev/midi1 -f 0xfe -m /tmp/midi
+
+In the following one, a MIDI-in source channel translation is used and the result is sent to file descriptor 3 (for instance an incoming NOTEON message 0x90 0x50 0x60 for channel 1 will be translated to 0x90 0x51 0x60, channel 2):
+
+	mididump -D /dev/midi0,2 -m 3
 
 
 ## C API
