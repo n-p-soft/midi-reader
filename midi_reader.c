@@ -82,6 +82,7 @@ midi_reader_reset_source (midi_reader_t *reader, int src, bool to_close)
 			reader->sources[src].fd = -1;
 		}
 		reader->sources[src].push_back = -1;
+		reader->sources[src].channel = -1;
 	}
 }
 
@@ -100,14 +101,19 @@ midi_reader_init (midi_reader_t *reader, midi_reader_flags_t flags,
 }
 
 bool
-midi_reader_add_source (midi_reader_t *reader, int fd)
+midi_reader_add_source (midi_reader_t *reader, int fd, int channel)
 {
 	if (reader && fd > -1 && reader->nsources < MIDI_READER_IN_MAX) {
 		for (int i = 0; i < reader->nsources; i++) {
 			if (reader->sources[i].fd == fd)
 				return (true);
 		}
-		reader->sources[reader->nsources++].fd = fd;
+		reader->sources[reader->nsources].fd = fd;
+		if (channel >= 1 && channel <= 16)
+			reader->sources[reader->nsources].channel = channel;
+		else
+			reader->sources[reader->nsources].channel = -1;
+		reader->nsources++;
 		return (true);
 	}
 	return (false);
@@ -207,7 +213,7 @@ midi_frame_reset (midi_frame_t *mf)
 }
 
 static midi_frame_state_t
-midi_frame_process (midi_reader_t *reader, midi_frame_t *mf)
+midi_frame_process (midi_reader_t *reader, midi_frame_t *mf, int src)
 {
 	bool skipped = false;
 	const unsigned char *p;
@@ -228,6 +234,12 @@ midi_frame_process (midi_reader_t *reader, midi_frame_t *mf)
 	}
 	if (skipped)
 		return (MIDIF_SKIPPED);
+	if (reader->sources[src].channel > 0) {
+		if (mf->data[0] >= 0x80 && mf->data[0] <= 0xef) {
+			mf->data[0] = mf->data[0] & 0xF0;
+			mf->data[0] |= reader->sources[src].channel;
+		}
+	}
 	if (reader->flags & MIDIR_EXPAND)
 		midi_frame_expand_running (mf);
 	if (reader->dumpfd > 0) {
@@ -288,7 +300,7 @@ midi_frame_update_one (midi_reader_t *reader, int src)
 		if (mf->len == 0 || ((mf->len - 1) % 2))
 			return (MIDIF_ERROR);
 		else
-			return (midi_frame_process (reader, mf));
+			return (midi_frame_process (reader, mf, src));
 	}
 	if (mf->len == 0) {
 		if (b >= 0x80 && b <= 0xef)
@@ -307,10 +319,10 @@ midi_frame_update_one (midi_reader_t *reader, int src)
 	if (len == -0xf0 && mf->len > 1) {
 		/* system exclusive */
 		if (b == 0xf7)
-			return (midi_frame_process (reader, mf));
+			return (midi_frame_process (reader, mf, src));
 	}
 	else if (reader->sources[src].running == 0 && len == mf->len)
-		return (midi_frame_process (reader, mf));
+		return (midi_frame_process (reader, mf, src));
 
 	return (MIDIF_NEXT);
 }

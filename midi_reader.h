@@ -98,6 +98,7 @@ typedef struct midi_reader_source_t {
 	int buf_offset; /* current offset in buf */
 	int push_back; /* byte pushed-back or -1 if none */
 	midi_frame_t current; /* frame being parsed */
+	int channel; /* if 1-16, channel to update */
 } midi_reader_source_t;
 
 /* used to read bytes and store MIDI frames */
@@ -141,9 +142,12 @@ void
 midi_reader_init (midi_reader_t* reader, midi_reader_flags_t flags,
 			const unsigned char *to_skip);
 
-/* Add a MIDI-in file descriptor to the reader. Return false on failure. */
+/* Add a MIDI-in file descriptor to the reader. Return false on failure.
+ * If 'channel' is a value between 1 and 16, then the channel 'n' for all
+ * channel-type messages (0x8n-0xEn) is changed to this value.
+ */
 bool
-midi_reader_add_source (midi_reader_t *reader, int fd);
+midi_reader_add_source (midi_reader_t *reader, int fd, int channel);
 			
 /* Remove a MIDI-in file descriptor from the reader. Return false on failure. */
 bool

@@ -3,6 +3,7 @@
 midi-reader is a C/C++ unit used to read and parse MIDI frames comming from a file descriptor, commonly tied to some system device port such as /dev/midi0. Features are:
 - parse input MIDI data from any file descriptor
 - allow up to 64 MIDI-in simultaneous sources (MIDI merger)
+- can automatically change the channel for messages 0x8.-0xE.
 - can filter-out some frames
 - can expand running-status frames
 - internal buffer up to 1024 MIDI frames

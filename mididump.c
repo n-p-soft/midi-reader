@@ -46,6 +46,7 @@ usage (const char *msg)
 	dprintf (2,
 	"mididump v%i - dump MIDI frames\n"
 	"    -d </dev/xxx> set MIDI device\n"
+	"    -D </dev/xxx,channel> use MIDI device with channel translation\n"
 	"    -g show trames (debug mode)\n"
 	"    -x expand running status MIDI frames\n"
 	"    -f <n> filter-out frames with status byte <n>\n"
@@ -97,8 +98,9 @@ main(int argc, char **argv)
 	int nsrc = 0;
 
 	to_skip[0] = 0;
-	while ((c = getopt (argc, argv, "d:hgxf:m:M:")) != -1) {
+	while ((c = getopt (argc, argv, "d:D:hgxf:m:M:")) != -1) {
 		switch (c) {
+		case 'D':
 		case 'd':
 			/* below */
 			nsrc++;
@@ -157,8 +159,23 @@ main(int argc, char **argv)
 	while ((c = getopt (argc, argv, "d:hgxf:m:M:")) != -1) {
 		if (c == 'd') {
 			fd = get_fd (optarg, O_RDONLY | O_NONBLOCK);
-			if ( ! midi_reader_add_source (&reader, fd)) {
-				errx (EX_UNAVAILABLE, "unable to add source "
+			if ( ! midi_reader_add_source (&reader, fd, 0)) {
+				errx (EX_UNAVAILABLE, "Unable to add source "
+					"device '%s'.\n", optarg);
+			}
+		}
+		else if (c == 'D') {
+			char *p = strchr (optarg, ',');
+
+			if (p == NULL)
+				errx (EX_USAGE, "Bad argument to -D");
+			*p++ = 0;
+			fd = get_fd (optarg, O_RDONLY | O_NONBLOCK);
+			l = strtol (p, &endptr, 10);
+			if (l < 1 || l > 16 || (endptr && *endptr))
+				errx (EX_USAGE, "Bad argument to -D");
+			if ( ! midi_reader_add_source (&reader, fd, (int) l)) {
+				errx (EX_UNAVAILABLE, "Unable to add source "
 					"device '%s'.\n", optarg);
 			}
 		}

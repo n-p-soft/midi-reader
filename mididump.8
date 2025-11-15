@@ -33,6 +33,7 @@
 .Sh SYNOPSIS
 .Nm
 .Op Fl d Ar <device_name>
+.Op Fl D Ar <device_name,channel>
 .Op Fl x
 .Op Fl g
 .Op Fl f Ar <status_code>
@@ -43,7 +44,9 @@
 .Nm
 is a tool that reads incoming raw MIDI data from a file descriptor, validates and/or filters-out them, then sends the resulting data to another file, either in hexacimal format or as raw bytes. The
 .Fl d
-flag is required, and one of the
+or
+.Fl D
+flag must appear at least one time, and one of the
 .Fl g ,
 .Fl m ,
 .Fl M
@@ -53,6 +56,10 @@ The following options are available:
 .Bl -tag -width indent
 .It Fl d
 Specify the MIDI-in device path to use, for example /dev/midi0 .
+.It Fl D
+Specify the MIDI-in device path to use, for example /dev/midi0 and after a
+comma, a MIDI channel number (1-16). Any channel-type message (0x8.-0xE.) read
+on this device will see its channel set to given value.
 .It Fl g
 Dump content of MIDI frame once it is read to standard error stream.
 .It Fl x
@@ -69,11 +76,17 @@ file path), hex format.
 .It Fl h
 Print help text showing available options.
 .El
-.Sh EXAMPLE
+.Sh EXAMPLES
 .Pp
 Read MIDI-in from /dev/umidi0, skip active-sensing frames (254) and send the result to /tmp/dump:
 .Bd -literal -offset indent
 mididump -d /dev/umidi0 -f 0xfe -m /tmp/dump
+
+.Ed
+Read MIDI messages from /dev/rmidi0 and translate any channel-message type so
+that the channel is 2. Output the result to file descriptor 3.
+.Bd -literal -offset indent
+mididump -D /dev/rmidi0,2 -m 3
 
 .Ed
 .Sh SEE ALSO
