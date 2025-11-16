@@ -8,8 +8,9 @@ CFLAGS=-Wall -fstack-protector-all -O2 -I..
 
 all: check
 
-cxxcheck:
-	${CXX} ${CFLAGS} -o cxxcheck cxxcheck.cpp ../MidiReader.cpp
+cxxcheck: cxxcheck.cpp
+	${CXX} ${CFLAGS} -o ./cxxcheck cxxcheck.cpp ../MidiReader.cpp
+	./cxxcheck
 
 check: cxxcheck
 

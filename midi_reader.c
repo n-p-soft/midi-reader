@@ -410,6 +410,10 @@ midi_reader_inject (midi_reader_t *reader, midi_frame_t *mf)
 			return (i);
 		}
 	}
+	/* push a fake active-sensing to conclude any pending running-status
+	 * frame */
+	if (src.running != 0)
+		midi_reader_push_byte (reader, &src, 0xfe);
 	return (i);
 }
 
