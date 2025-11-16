@@ -30,6 +30,7 @@
 #include <poll.h>
 #include <string.h>
 #include <stdarg.h>
+#include <errno.h>
 #include "midi_reader.h"
 
 int
@@ -181,7 +182,7 @@ midi_reader_set_dump_file (midi_reader_t *reader,
 				const char *path, bool trunc)
 {
 	if (reader && path) {
-		int mode = O_CREAT | O_RDONLY | O_CLOEXEC;
+		int mode = O_CREAT | O_WRONLY | O_CLOEXEC;
 		int fd;
 
 		if (trunc)
@@ -265,7 +266,10 @@ midi_frame_process (midi_reader_t *reader, midi_frame_t *mf,
 {
 	bool skipped = false;
 	const unsigned char *p;
+	midi_frame_state_t st;
 
+	if (mf->len == 0)
+		return (MIDIF_NODATA);
 	src->stats.read++;
 	reader->total.read++;
 	if (reader->to_skip) {
@@ -287,27 +291,38 @@ midi_frame_process (midi_reader_t *reader, midi_frame_t *mf,
 		reader->total.skipped++;
 		return (MIDIF_SKIPPED);
 	}
+
+	/* channel translation */
 	if (src->channel > 0) {
 		if (mf->data[0] >= 0x80 && mf->data[0] <= 0xef) {
 			mf->data[0] = mf->data[0] & 0xF0;
 			mf->data[0] |= src->channel - 1;
 		}
 	}
+
+	/* running-status expansion */
 	if (reader->flags & MIDIR_EXPAND)
 		midi_frame_expand_running (mf);
+
+	/* user callback */
 	if (reader->callback) {
-		switch (reader->callback (mf, reader->user_data)) {
-		case MIDIF_COMPLETE:
-			break;
-		default:
+		st = reader->callback (mf, reader->user_data);
+		if (mf->len == 0)
+			return (MIDIF_NODATA);
+		else if (st == MIDIF_SKIPPED) {
 			src->stats.skipped++;
 			reader->total.skipped++;
 			return (MIDIF_SKIPPED);
 		}
+		else if (st != MIDIF_COMPLETE) {
+			src->stats.errors++;
+			reader->total.errors++;
+			return (st);
+		}
 	}
 
 	/* dump */
-	if (reader->dumpfd > 0 && mf->len > 0) {
+	if (reader->dumpfd > -1) {
 		if (reader->flags & MIDIR_DUMPHEX)
 			midi_frame_dump (mf, reader->dumpfd);
 		else
