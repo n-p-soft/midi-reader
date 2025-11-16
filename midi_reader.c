@@ -243,8 +243,12 @@ midi_frame_process (midi_reader_t *reader, midi_frame_t *mf, int src)
 	if (reader->flags & MIDIR_EXPAND)
 		midi_frame_expand_running (mf);
 	if (reader->callback) {
-		if (reader->callback (mf, reader->user_data))
+		switch (reader->callback (mf, reader->user_data)) {
+		case MIDIF_COMPLETE:
+			break;
+		default:
 			return (MIDIF_SKIPPED);
+		}
 	}
 	if (reader->dumpfd > 0 && mf->len > 0) {
 		if (reader->flags & MIDIR_DUMPHEX)

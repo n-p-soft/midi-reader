@@ -11,24 +11,24 @@ midi-reader is a C/C++ unit used to read and parse MIDI frames comming from a fi
 - user can set a callback function, invoked when a MIDI frame is validated
 - BSD licensed
 
-Current version is 102 (November, 2025).
+Current version is 103 (November, 2025).
 Supported operating systems: BSD, Linux.
 
 ## How to use
 
 Simply copy the files midi_reader.c/.h (and if needed MidiReader.cpp/.h when using C++) to your project and add them to your build system.
 
-## mididump
+## midireader
 
-The library comes with the mididump program which is a demo tool. You can build it by issuing `make`. Using this tool, you can merge MIDI-in sources and produce a dump to a file (hexadecimal or binary format).
+The library comes with the midireader program which is a demo tool. You can build it by issuing `make`. Using this tool, you can merge MIDI-in sources and produce a dump to a file (hexadecimal or binary format).
 
 In the following example, two MIDI-in sources are merged, the active sensing frames are skipped, and the result is written to /tmp/midi (binary mode):
 
-	mididump -d /dev/midi0 -d /dev/midi1 -f 0xfe -m /tmp/midi
+	midireader -d /dev/midi0 -d /dev/midi1 -f 0xfe -m /tmp/midi
 
 In the following one, a MIDI-in source channel translation is used and the result is sent to file descriptor 3 (for instance an incoming NOTEON message 0x90 0x50 0x60 for channel 1 will be translated to 0x90 0x51 0x60, channel 2):
 
-	mididump -D /dev/midi0,2 -m 3
+	midireader -D /dev/midi0,2 -m 3
 
 
 ## C API
@@ -76,7 +76,7 @@ Passing a positive descriptor to this function will enable dump of all MIDI fram
 
 Record a user callback function, called every time a valid MIDI frame is received and not skipped (there is an optional user argument).
 
-When it returns true, the frame is NOT stored in the internal queue and so will not appear in a call to "midi_reader_get_next" and will NOT be dump'ed. When it returns false, the frame is stored in the queue and dump'ed. The callback is invoked even if the internal queue is full, but in this last case (false) you should periodically call "midi_reader_clear_queue".
+When it returns MIDIF_COMPLETE, the frame is also stored in the internal queue and so will be returned by a call to "midi_reader_get_next". When it returns MIDIF_SKIPPED or another value, the frame is not stored in the queue nor dump'ed.
 
 The callback occurs just before dumping the frame, so the data may be properly changed.
 

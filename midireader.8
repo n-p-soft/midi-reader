@@ -25,10 +25,10 @@
 .\" SUCH DAMAGE.
 .\"
 .\"
-.Dd November 15, 2025
-.Dt MIDIDUMP 8
+.Dd November 16, 2025
+.Dt MIDIREADER 8
 .Sh NAME
-.Nm mididump
+.Nm midireader
 .Nd reads raw MIDI frames from a file descriptor and outputs valid ones to another file.
 .Sh SYNOPSIS
 .Nm
@@ -80,13 +80,13 @@ Print help text showing available options.
 .Pp
 Read MIDI-in from /dev/umidi0, skip active-sensing frames (254) and send the result to /tmp/dump:
 .Bd -literal -offset indent
-mididump -d /dev/umidi0 -f 0xfe -m /tmp/dump
+midireader -d /dev/umidi0 -f 0xfe -m /tmp/dump
 
 .Ed
 Read MIDI messages from /dev/rmidi0 and translate any channel-message type so
 that the channel is 2. Output the result to file descriptor 3.
 .Bd -literal -offset indent
-mididump -D /dev/rmidi0,2 -m 3
+midireader -D /dev/rmidi0,2 -m 3
 
 .Ed
 .Sh SEE ALSO

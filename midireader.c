@@ -44,7 +44,7 @@ static void
 usage (const char *msg)
 {
 	dprintf (2,
-	"mididump v%i - dump MIDI frames\n"
+	"midireader v%i - read, process and dump MIDI frames\n"
 	"    -d </dev/xxx> set MIDI device\n"
 	"    -D </dev/xxx,channel> use MIDI device with channel translation\n"
 	"    -g show trames (debug mode)\n"

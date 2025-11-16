@@ -33,7 +33,7 @@
 extern "C" {
 #endif
 
-#define MIDI_READER_VERSION	102
+#define MIDI_READER_VERSION	103
 
 /* state of MIDI frame */
 typedef enum midi_frame_state_t {
@@ -74,11 +74,13 @@ typedef enum midi_reader_flags_t
 } midi_reader_flags_t;
 
 /* User callback function called each time a MIDI frame is read and validated.
- * When it returns true, the frame is NOT stored in the internal queue and so
- * will not appear in a call to "midi_reader_get_next". When it returns false,
- * the frame is also stored in the queue.
+ * When it returns MIDIF_COMPLETE, the frame is also stored in the internal
+ * queue and so will be returned by a call to "midi_reader_get_next".
+ * When it returns MIDIF_SKIPPED or another value, the frame is not stored in
+ * the queue nor dump'ed.
  */
-typedef bool (*midi_reader_callback_t) (midi_frame_t* mf, void *user_data);
+typedef midi_frame_state_t (*midi_reader_callback_t) (midi_frame_t* mf,
+							void *user_data);
 
 /* max length of read buffer */
 #define MIDI_READER_BUF_MAX	256
