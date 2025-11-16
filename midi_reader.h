@@ -97,6 +97,7 @@ typedef struct midi_reader_stats_t
 	unsigned long read; /* count of frames read */
 	unsigned long errors; /* count of erroneous incoming frames */
 	unsigned long skipped; /* count of frames read but skipped */
+	unsigned long missed; /* frames not stored in queue */
 } midi_reader_stats_t;
 
 /* source of data */

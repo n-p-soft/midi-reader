@@ -17,10 +17,11 @@ midi-reader is a C/C++ unit used to read and parse MIDI frames coming from a fil
 
 ## Notes
 
-- This library is not thread-safe for now, that is, one MIDI reader can only be used by one thread at a time.
 - Current version is 103 (November, 2025).
 - Supported operating systems: BSD, Linux.
 - License: BSD 2-clauses.
+- This library is not thread-safe for now, that is, one MIDI reader can only be used by one thread at a time.
+- When the internal queue is full and there is a new incoming accepted frame, then this frame will not be returned by a call to "midi_reader_get_next" (or MidiReader::getNext), but it is still dump'ed and the user callback is invoked on this frame (if enabled).
 
 ## How to use
 

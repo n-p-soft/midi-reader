@@ -236,9 +236,6 @@ midi_reader_get_byte (midi_reader_t *reader, int src)
 	int r;
 	midi_reader_source_t *s = &reader->sources[src];
 
-	//dprintf (2, "pb=%i run=%i len=%i offset=%i\n",
-	//	s->push_back, s->running, s->buf_len, s->buf_offset);
-
 	if (s->push_back > -1) {
 		/* requested source has a push-backed byte */
 		r = s->push_back;
@@ -308,12 +305,27 @@ midi_frame_process (midi_reader_t *reader, midi_frame_t *mf,
 			return (MIDIF_SKIPPED);
 		}
 	}
+
+	/* dump */
 	if (reader->dumpfd > 0 && mf->len > 0) {
 		if (reader->flags & MIDIR_DUMPHEX)
 			midi_frame_dump (mf, reader->dumpfd);
 		else
 			dprintf (reader->dumpfd, (char*) mf->data, mf->len);
 	}
+
+	/* store */
+	if (reader->frames.len == reader->frames.offset) {
+		reader->frames.len = 0;
+		reader->frames.offset = 0;
+	}
+	if (reader->frames.len < MIDI_READER_FRAMES_MAX) {
+		memcpy (&reader->frames.frames[reader->frames.len++],
+			mf, sizeof (midi_frame_t));
+	}
+	else
+		reader->total.missed++;
+
 	return (MIDIF_COMPLETE);
 }
 
@@ -456,7 +468,6 @@ midi_reader_update (midi_reader_t *reader)
 {
 	static int start = -1;
 	midi_frame_state_t r;
-	midi_frame_t *current;
 	midi_reader_source_t *s;
 	int src, i, b;
 
@@ -467,19 +478,9 @@ midi_reader_update (midi_reader_t *reader)
 	midi_reader_read (reader);
 
 	/* fill the queue */
-	if (reader->frames.len > 0 &&
-		reader->frames.offset == reader->frames.len) {
-		memset (&reader->frames, 0, sizeof (midi_frames_t));
-		reader->frames.len = 0;
-		reader->frames.offset = 0;
-	}
 	if (++start >= reader->nsources)
 		start = 0;
 	for (src = start, i = 0; i < reader->nsources; i++, src++) {
-		if (reader->frames.len == MIDI_READER_FRAMES_MAX)
-			break;
-		else
-			current = &reader->frames.frames[reader->frames.len];
 		if (src >= reader->nsources)
 			src = 0;
 
@@ -489,14 +490,9 @@ midi_reader_update (midi_reader_t *reader)
 
 		switch (r) {
 		case MIDIF_COMPLETE:
-			memcpy (current, &s->current, sizeof (midi_frame_t));
-			midi_frame_reset (&s->current);
-			reader->frames.len++;
-			break;
 		case MIDIF_ERROR:
 		case MIDIF_IOERROR:
 		case MIDIF_SKIPPED:
-			midi_frame_reset (current);
 			midi_frame_reset (&s->current);
 			break;
 		case MIDIF_NODATA:
