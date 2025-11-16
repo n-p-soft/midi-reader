@@ -1,6 +1,7 @@
 /* midi_reader library C++ compile test */
 
 #include <stdlib.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <string.h>
 #include "MidiReader.h"
@@ -80,7 +81,6 @@ test3 (MidiReader* reader)
 	if (n == 100) {
 		dprintf (2, "NOTE: this test may fail on FreeBSD without "
 				"MIDI stack fixed in the kernel.\n");
-		return (false);
 	}
 	reader->close ();
 	for (n = 0; ; n++) {
@@ -88,6 +88,7 @@ test3 (MidiReader* reader)
 		if (mf == NULL)
 			break;
 	}
+	reader->getStats (-1, stats);
 	return (n == 22 && stats.read == 22 && stats.errors == 0 &&
 		stats.skipped == 0 && stats.missed == 0);
 }
@@ -109,8 +110,66 @@ test4 (MidiReader* reader)
 				break;
 		}
 	}
+	reader->getStats (-1, stats);
 	return (stats.read == 22 && stats.errors == 0 &&
 		stats.skipped == 0 && stats.missed == 0);
+}
+
+static bool
+test5 (MidiReader* reader)
+{
+	MidiReaderStats stats;
+	char *p = getPath ("test3");
+	int n;
+	MidiFrame *mf;
+	int r = 0;
+
+	reader->addSource (p, 2);
+	free (p);
+	for (n = 0; n < 100; n++) {
+		if (reader->update ()) {
+			mf = reader->getNext ();
+			if (mf == NULL)
+				break;
+			else if (++r == 8) {
+				if (mf->data[0] != 0x91 ||
+					mf->data[1] != 0x65 ||
+					mf->data[2] != 0x22)
+					break;
+			}
+		}
+	}
+	reader->getStats (-1, stats);
+	return (stats.read == 22 && stats.errors == 0 &&
+		stats.skipped == 0 && stats.missed == 0);
+}
+
+static bool
+test6 (MidiReader* reader)
+{
+	MidiFrame *mf;
+	bool res = true;
+
+	reader->inject (1, 0xfe);
+	reader->inject (5, 0x90, 0x50, 0x10, 0x51, 0x20);
+	reader->inject (1, 0xfe);
+	for (int n = 0; n < 10; n++)
+		reader->update ();
+	res &= reader->available () == 3;
+	mf = reader->getNext ();
+	if (mf == NULL || mf->len != 1)
+		res = false;
+	mf = reader->getNext ();
+	if (mf == NULL || mf->len != 6 || mf->data[0] != 0x90 ||
+		mf->data[1] != 0x50 || mf->data[2] != 0x10 ||
+		mf->data[3] != 0x90 || mf->data[4] != 0x51 ||
+		mf->data[5] != 0x20)
+		res = false;
+	mf = reader->getNext ();
+	if (mf == NULL || mf->len != 1)
+		res = false;
+	res &= reader->getNext () == NULL;
+	return (res);
 }
 
 int main (int argc, char** argv)
@@ -120,10 +179,19 @@ int main (int argc, char** argv)
 	bool r;
 	const unsigned char to_skip1[] = { 0xfe, 0 };
 	const test_t tests[] = {
+		/* inject */
 		{ test1, MIDIR_NONE, NULL },
+		/* inject + filter-out */
 		{ test2, MIDIR_NONE, to_skip1 },
+		/* poll + update */
 		{ test3, MIDIR_NONE, NULL },
+		/* update + getNext */
 		{ test4, MIDIR_NONE, NULL },
+		/* channel translation */
+		{ test5, MIDIR_NONE, NULL },
+		/* expand */
+		{ test6, MIDIR_EXPAND, NULL },
+		/* end */
 		{ NULL, MIDIR_NONE, NULL }
 	};
 	int i;
@@ -134,7 +202,7 @@ int main (int argc, char** argv)
 		r = tests[i].test (reader);
 		delete (reader);
 		res &= r;
-		dprintf (2, "test#%i: %s\n", i, r ? "ok" : "FAILED");
+		dprintf (2, "test#%i: %s\n", i + 1, r ? "ok" : "FAILED");
 	}
 	
 	return (res ? 0 : 1);

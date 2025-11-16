@@ -176,6 +176,7 @@ Beware that the frame will appear when calling "midi_reader_get_next" and
 thru the user callback, if any.
 Return the count of bytes processed. May be less than the length of the
 frame in case or error (erroneous frame, internal queue is full, ..).
+Only one valid frame may be injected at once.
 
 ### midi_frame_inject_bytes
 
@@ -321,6 +322,7 @@ Beware that the frame will appear when calling "midi_reader_get_next" and
 thru the user callback, if any.
 Return the count of bytes processed. May be less than the length of the
 frame in case or error (erroneous frame, internal queue is full, ..).
+Only one valid frame may be injected at once.
 
 ### Method inject (int n, ...)
 
@@ -334,6 +336,10 @@ Get the statistics for the nth input device (n=0..; or -1 for cumulated stats) i
 ### Method resetStats (int n)
 
 Reset the counters for nth input source (n=0..) or global ones (for -1).
+
+### Method available ()
+
+Get the count of frames stored in the internal queue.
 
 ## Author
 

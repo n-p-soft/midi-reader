@@ -168,3 +168,9 @@ MidiReader::resetStats (int n)
 	midi_reader_reset_stats (&this->reader, n);
 }
 
+unsigned int
+MidiReader::available ()
+{
+	return (this->reader.frames.len);
+}
+

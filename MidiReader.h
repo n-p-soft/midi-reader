@@ -134,6 +134,7 @@ class MidiReader
 	 * Return the count of bytes processed. May be less than the length of
 	 * the frame in case or error (erroneous frame, internal queue is full,
 	 * ..).
+	 * Only one valid frame may be injected at once.
  	 */
 	int inject (MidiFrame& frame);
 
@@ -150,6 +151,9 @@ class MidiReader
 	/* Reset statistics for nth input source (0..; or -1 for global ones).
 	 */
 	void resetStats (int n);
+
+	/* Get the count of frames in the internal queue. */
+	unsigned int available ();
 };
 
 #endif /* MIDI_READER_HPP */

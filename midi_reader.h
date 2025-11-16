@@ -214,6 +214,7 @@ midi_reader_poll (midi_reader_t* reader);
  * thru the user callback, if any.
  * Return the count of bytes processed. May be less than the length of the
  * frame in case or error (erroneous frame, internal queue is full, ..).
+ * Note: only one valid frame may be injected at once.
  */
 int
 midi_reader_inject (midi_reader_t *reader, midi_frame_t *mf);
