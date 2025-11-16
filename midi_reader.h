@@ -91,6 +91,14 @@ typedef midi_frame_state_t (*midi_reader_callback_t) (midi_frame_t* mf,
 /* input buffer */
 typedef unsigned char midi_reader_buf_t[MIDI_READER_BUF_MAX];
 
+/* statistics for midi reader. */
+typedef struct midi_reader_stats_t
+{
+	unsigned long read; /* count of frames read */
+	unsigned long errors; /* count of erroneous incoming frames */
+	unsigned long skipped; /* count of frames read but skipped */
+} midi_reader_stats_t;
+
 /* source of data */
 typedef struct midi_reader_source_t {
 	int fd; /* file descriptors to read from */
@@ -101,6 +109,7 @@ typedef struct midi_reader_source_t {
 	int push_back; /* byte pushed-back or -1 if none */
 	midi_frame_t current; /* frame being parsed */
 	int channel; /* if 1-16, channel to update */
+	midi_reader_stats_t stats;
 } midi_reader_source_t;
 
 /* used to read bytes and store MIDI frames */
@@ -114,6 +123,7 @@ typedef struct midi_reader_t
 	const unsigned char *to_skip; /* status bytes to skip */
 	midi_reader_callback_t callback; /* callback function */
 	void *user_data; /* user data for callback */
+	midi_reader_stats_t total; /* cumulated stats */
 } midi_reader_t;
 
 /* list of possible MIDI frames length indexed by the status byte.
@@ -234,6 +244,13 @@ midi_reader_clear_queue (midi_reader_t *reader);
  */
 bool
 midi_frame_expand_running (midi_frame_t *mf);
+
+/* Get the statistics for the nth input source (0..; if -1: cumulated).
+ * Returns false on failure.
+ */
+bool
+midi_reader_get_stats (midi_reader_t *reader,
+			int n, midi_reader_stats_t *stats);
 
 #ifdef __cplusplus
 } /* extern C */

@@ -138,3 +138,9 @@ MidiReader::inject (MidiFrame& frame)
 	return (midi_reader_inject (&this->reader, &frame));
 }
 
+bool
+MidiReader::getStats (int n, MidiReaderStats& stats)
+{
+	return (midi_reader_get_stats (&this->reader, n, &stats));
+}
+

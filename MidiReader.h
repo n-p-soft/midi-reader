@@ -33,6 +33,7 @@ typedef midi_frame_state_t MidiFrameState;
 typedef midi_reader_flags_t MidiReaderFlags;
 typedef midi_reader_callback_t MidiReaderFunc;
 typedef midi_frame_t MidiFrame;
+typedef midi_reader_stats_t MidiReaderStats;
 
 /* A MIDI reader. */
 class MidiReader
@@ -135,6 +136,11 @@ class MidiReader
 	 * ..).
  	 */
 	int inject (MidiFrame& frame);
+
+	/* Get statistics for nth input source (0..; or -1 for cumulated).
+	 * Return false on error.
+	 */
+	bool getStats (int n, MidiReaderStats& stats);
 };
 
 #endif /* MIDI_READER_HPP */
