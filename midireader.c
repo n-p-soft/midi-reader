@@ -55,7 +55,7 @@ usage (const char *msg)
 	"    -h (show help)\n",
 	MIDI_READER_VERSION);
 	if (msg)
-		dprintf (2, "%s\n", msg);
+		dprintf (2, "\n%s\n", msg);
 	exit (msg ? 1 : 0);
 }
 

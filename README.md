@@ -1,25 +1,32 @@
 # midi-reader
 
-midi-reader is a C/C++ unit used to read and parse MIDI frames comming from a file descriptor, commonly tied to some system device port such as /dev/midi0. Features are:
-- parse input MIDI data from any file descriptor
-- allow up to 64 MIDI-in simultaneous sources (MIDI merger)
-- can automatically change the channel for messages 0x8.-0xE.
+midi-reader is a C/C++ unit used to read and parse MIDI frames coming from a file descriptor, which can be tied to a system device such as /dev/midi0 or any file storing raw MIDI bytes.
+
+## Features
+
+- can parse input MIDI data from any file descriptor
+- allows up to 64 MIDI-in simultaneous sources (MIDI merger)
+- can automatically change the channel for messages 0x8n-0xEn
 - can filter-out some frames
 - can expand running-status frames
-- internal buffer up to 1024 MIDI frames
+- internal queue storing up to 1024 MIDI frames
 - can dump frames that are valid to another file descriptor, either in binary or hexadecimal format
-- user can set a callback function, invoked when a MIDI frame is validated
+- supports a user callback function, invoked each time a MIDI frame is accepted
+- maintains statistics of processed frames
+- allows direct injection of MIDI bytes into the incoming stream
 
 ## Notes
 
-- This library is not thread-safe for now (a MIDI reader can only be used by one thread at a time).
+- This library is not thread-safe for now, that is, one MIDI reader can only be used by one thread at a time.
 - Current version is 103 (November, 2025).
 - Supported operating systems: BSD, Linux.
-- License is BSD.
+- License: BSD 2-clauses.
 
 ## How to use
 
 Simply copy the files midi_reader.c/.h (and if needed MidiReader.cpp/.h when using C++) to your project directory and add either midi_reader.c *or* MidiReader.cpp to your build system. See examples below.
+
+You can run the tests for the library by running `make check`.
 
 ## midireader
 
@@ -29,7 +36,7 @@ In the following example, two MIDI-in sources are merged, the active sensing fra
 
 	midireader -d /dev/midi0 -d /dev/midi1 -f 0xfe -m /tmp/midi
 
-In the following one, a MIDI-in source channel translation is used and the result is sent to file descriptor 3 (for instance an incoming NOTEON message 0x90 0x50 0x60 for channel 1 will be translated to 0x90 0x51 0x60, channel 2):
+In the following one, a MIDI-in source channel translation is used and the result is sent to file descriptor 3 (for instance one incoming NOTEON message 0x90 0x50 0x60 for channel 1 will be translated to 0x90 0x51 0x60, channel 2):
 
 	midireader -D /dev/midi0,2 -m 3
 
@@ -85,6 +92,8 @@ midi_reader_flags_t: flags for the MIDI reader,
 midi_reader_t: the reader type; it stores some flags, an array of already read MIDI frames, the file descriptor to the MIDI device and an optional file descriptor to dump MIDI frames to. It also has some MIDI-in sources.
 
 midi_reader_callback_t: prototype of a user callback function, called every time a valid MIDI frame is available. See "midi_reader_set_callback".
+
+midi_reader_stats_t: a set of counters (reads/errors/skipped).
 
 ### midi_reader_get_version
 
@@ -171,6 +180,10 @@ frame in case or error (erroneous frame, internal queue is full, ..).
 
 Same as function "midi_frame_inject", with frame given as a sequence of bytes.
 
+### midi_reader_get_stats
+
+Get statistics for one input device (parameter is 0..) or cumulated ones (-1).
+
 ## C++ API
 
 MidiReader.cpp and MidiReader.h files provide a convenient wrapper around C midi_reader_xxx functions, via the MidiReader class:
@@ -210,6 +223,8 @@ MidiReaderFlags: C type midi_reader_flags_t.
 MidiReaderFunc: C type midi_reader_callback_t.
 
 MidiFrame: C type midi_frame_t.
+
+MidiReaderStats: C type midi_reader_stats_t.
 
 ### Constructor
 
@@ -306,6 +321,10 @@ frame in case or error (erroneous frame, internal queue is full, ..).
 
 Same as other method "inject", the frame being given as a sequence of 'n'
 bytes.
+
+### Method getStats (int n, MidiReaderStats& stats)
+
+Get the statistics for the nth input device (n=0..; or -1 for cumulated stats) into 'stats'.
 
 ## Author
 
