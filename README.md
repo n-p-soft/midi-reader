@@ -9,14 +9,17 @@ midi-reader is a C/C++ unit used to read and parse MIDI frames comming from a fi
 - internal buffer up to 1024 MIDI frames
 - can dump frames that are valid to another file descriptor, either in binary or hexadecimal format
 - user can set a callback function, invoked when a MIDI frame is validated
-- BSD licensed
 
-Current version is 103 (November, 2025).
-Supported operating systems: BSD, Linux.
+## Notes
+
+- This library is not thread-safe for now (a MIDI reader can only be used by one thread at a time).
+- Current version is 103 (November, 2025).
+- Supported operating systems: BSD, Linux.
+- License is BSD.
 
 ## How to use
 
-Simply copy the files midi_reader.c/.h (and if needed MidiReader.cpp/.h when using C++) to your project and add them to your build system.
+Simply copy the files midi_reader.c/.h (and if needed MidiReader.cpp/.h when using C++) to your project directory and add either midi_reader.c *or* MidiReader.cpp to your build system. See examples below.
 
 ## midireader
 
@@ -32,6 +35,33 @@ In the following one, a MIDI-in source channel translation is used and the resul
 
 
 ## C API
+
+Example:
+
+	/* read MIDI frames from /dev/midi0, expand running status ones and
+	 * skip "active sensing"; store the result in /tmp/t.
+	 */
+	#include "midi_reader.h"
+
+	midi_reader_t reader;
+	midi_frame_t *mf;
+	const unsigned char *to_skip = { 0xfe, 0 };
+
+	midi_reader_init (MIDIR_EXPAND, to_skip);
+	midi_reader_add_source_path (&reader, "/dev/midi0", 0);
+	midi_reader_set_dump_path (&reader, "/tmp/t", 1);
+
+	while ( ! stop) {
+		mf = midi_reader_get_next (&reader);
+		if (mf) {
+			/* can be nothing, frame is automatically written
+			 * to /tmp/t.
+			 */
+		}
+	}
+	midi_reader_close (&reader);
+
+Do not forget to add "midi_reader.c" to your project.
 
 ### Types
 
@@ -69,6 +99,12 @@ User should at least call "midi_reader_add_source" after this, then "midi_reader
 ### midi_reader_add_source
 
 Add the file descriptor as source of MIDI-in frames; commonly tied to some system device like /dev/midi0.0, or another file storing raw MIDI frames (such as a file produced using the "dump" feature of this reader). Returns false on error, for example if there is already too many sources.
+This function can be called multiple times.
+
+### midi_reader_add_source_path
+
+Same as "midi_reader_add_source" but a path is used (will be opened). Caller must ensure this function is not called multiple times with the same path. 'path' is commonly a device path (/dev/xxx) but may also be any regular file storing raw MIDI data. Will return false if the file could not be opened.
+This function can be called multiple times.
 
 ### midi_reader_remove_source
 
@@ -77,6 +113,11 @@ Remove a file descriptor from the list of MIDI-in sources, or return false.
 ### midi_reader_set_dump_fd	
 
 Passing a positive descriptor to this function will enable dump of all MIDI frames read (but not skipped) to this file. If the flag MIDI_DUMPHEX was passed when calling "midi_reader_init", dump is done in hexadecimal format, else raw binary bytes are written.
+Returns false on error.
+
+### midi_reader_set_dump_file
+
+Same as "midi_reader_dump_fd" but using a file path and a boolean to truncate file if it already exists.
 
 ### midi_reader_set_callback
 
@@ -117,6 +158,129 @@ Remove all frames already read and stored in the internal queue, but not the cur
 ### midi_frame_expand_running
 
 Expand a running-status MIDI frame (0x90 a b c d -> 0x90 a b 0x90 c d for example). Does nothing for non running-status ones. May return false on error, for example if there was not enough room available into the frame, but this should not occur very often.
+
+## C++ API
+
+MidiReader.cpp and MidiReader.h files provide a convenient wrapper around C midi_reader_xxx functions, via the MidiReader class:
+
+	/* read MIDI frames from /dev/midi0, expand running status ones and
+	 * skip "active sensing"; store the result in /tmp/t.
+	 */
+	#include "MidiReader.h"
+
+	const unsigned char *to_skip = { 0xfe, 0 };
+	MidiReader *mr = new MidiReader (MIDIR_EXPAND, to_skip);
+	MidiFrame *mf;
+
+	mr->addSource ("/dev/midi0", 0);
+	mr->setDumpFile ("/tmp/t", true);
+	while ( ! stop) {
+		mf = mr->getNext ();
+		if (mf) {
+			/* can be nothing, frame is automatically written
+			 * to /tmp/t.
+			 */
+		}
+	}
+	/* will also close opened files */
+	delete (mr);
+
+Do not forget to add MidiReader.cpp to your project.
+
+### Types
+
+MidiReader: class for the midi reader.
+
+MidiFrameState: C type midi_frame_state_t.
+
+MidiReaderFlags: C type midi_reader_flags_t.
+
+MidiReaderFunc: C type midi_reader_callback_t.
+
+MidiFrame: C type midi_frame_t.
+
+### Constructor
+
+Create a MIDI reader. 'to_skip' may be NULL or a pointer to a ZERO-
+terminated array of status bytes; frames starting with one of these
+bytes will be skipped. User should call method "addSurce".
+
+MidiReader (MidiReaderFlags flags, const unsigned char *to_skip)
+
+### Method getVersion (static)
+
+Return the version of the library as a 3-digits number (100, 101,..).
+
+### Method addSource (int fd, int channel)
+
+Add a MIDI-in file descriptor to the reader. Return false on failure.
+If 'channel' is a value between 1 and 16, then the channel 'n' for
+all channel-type messages (0x8n-0xEn) is changed to this value.
+This method can be called multiple times.
+			
+### Method removeSource (int fd)
+
+Remove a MIDI-in file descriptor from the reader. Return false on failure.
+
+### Method setDumpFile (int fd)
+
+Set the file descriptor where to dump frames.
+Returns false on error.
+
+### Method setDumpFile (const char *path, bool trunct)
+
+Set the file where to dump frames. 'path' will be opened and also truncated to zero length if 'trunc' is true.
+Returns false on error.
+
+### Method setCallback (MidiReaderFunc cb, void *userData)
+
+Set a user callback function with optional argument. Note that when
+using a callback, you should call regularly method "getNext" or
+"clearQueue" so that the internal queue get not full.
+That is, when a callback is set and a MIDI frame is validated, the
+callback is invoked, then  the frame will be stored into the internal
+queue and dump'ed if MidiReaderFlags::COMPLETE is returned. Else the
+frame is not stored nor dump'ed.
+The callback occurs just before dumping the frame, so the data may be
+properly changed.
+
+### Method close ()
+
+Close this MIDI reader. Note that method "getNext" may be called
+after this one until the frames already read and stored in the
+internal queue are exhausted, but no new frame will be read.
+
+### Method poll ()
+
+Returns -1 no MIDI-in source is readable, 0 if there is no byte to
+read, else the count of MIDI-in devices having data to read from.
+
+### Method resetFrame (MidiFrame& frame) (static)
+
+Reset a MIDI frame.
+
+### Method dumpFrame (MidiFrame& frame, int fd) (static)
+
+Dump a MIDI frame to a file descriptor (hexadecimal). 
+
+### Method update ()
+
+Return true if there is a MIDI frame that was read. Should be called
+regularly to read new frames and store them in the internal queue.i
+
+### Method getNext ()
+
+Return a pointer to next valid MIDI frame read by the reader, or NULL if none.
+
+### Method clearQueue ()
+
+Remove all recorded frames.
+
+### Method expandFrame (MidiFrame& frame) (static)
+
+Expand given MIDI frame if it is a running status one. May return
+false on error, for example if there was not enough room available
+in the frame (but this should not occur often).
 
 ## Author
 

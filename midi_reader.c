@@ -101,6 +101,22 @@ midi_reader_init (midi_reader_t *reader, midi_reader_flags_t flags,
 }
 
 bool
+midi_reader_add_source_path (midi_reader_t *reader,
+				const char *path, int channel)
+{
+	if (path) {
+		int fd = open (path, O_RDONLY | O_NONBLOCK);
+
+		if ( ! midi_reader_add_source (reader, fd, channel) &&
+			fd > -1)
+			close (fd);
+		else
+			return (true);
+	}
+	return (false);
+}
+
+bool
 midi_reader_add_source (midi_reader_t *reader, int fd, int channel)
 {
 	if (reader && fd > -1 && reader->nsources < MIDI_READER_IN_MAX) {
@@ -143,11 +159,35 @@ midi_reader_remove_source (midi_reader_t *reader, int fd)
 	}
 }
 
-void
+bool
 midi_reader_set_dump_fd (midi_reader_t *reader, int fd)
 {
-	if (reader)
+	if (reader && fd > -1) {
 		reader->dumpfd = fd;
+		return (true);
+	}
+	return (false);
+}
+
+bool
+midi_reader_set_dump_file (midi_reader_t *reader,
+				const char *path, bool trunc)
+{
+	if (reader && path) {
+		int mode = O_CREAT | O_RDONLY | O_CLOEXEC;
+		int fd;
+
+		if (trunc)
+			mode |= O_TRUNC;	
+		fd = open (path, mode, 0600);
+		if (fd > -1) {
+			if ( ! midi_reader_set_dump_fd (reader, fd))
+				close (fd);
+			else
+				return (true);
+		}
+	}
+	return (false);
 }
 
 void
@@ -229,7 +269,7 @@ midi_frame_process (midi_reader_t *reader, midi_frame_t *mf, int src)
 	if (reader->flags & MIDIR_DEBUG) {
 		dprintf (2, "incoming frame%s ",
 				skipped ? " (skipped): " : ": ");
-		midi_frame_dump (2, mf);
+		midi_frame_dump (mf, 2);
 		dprintf (2, "\n");
 	}
 	if (skipped)
@@ -252,7 +292,7 @@ midi_frame_process (midi_reader_t *reader, midi_frame_t *mf, int src)
 	}
 	if (reader->dumpfd > 0 && mf->len > 0) {
 		if (reader->flags & MIDIR_DUMPHEX)
-			midi_frame_dump (reader->dumpfd, mf);
+			midi_frame_dump (mf, reader->dumpfd);
 		else
 			dprintf (reader->dumpfd, (char*) mf->data, mf->len);
 	}
@@ -269,6 +309,11 @@ midi_reader_close (midi_reader_t *reader)
 
 	for (i = 0; i < reader->nsources; i++)
 		midi_reader_reset_source (reader, i, true);
+
+	if (reader->dumpfd > -1) {
+		close (reader->dumpfd);
+		reader->dumpfd = -1;
+	}
 }
 
 static void
@@ -331,7 +376,7 @@ midi_frame_update_one (midi_reader_t *reader, int src)
 }
 
 void
-midi_frame_dump (int fd, midi_frame_t *mf)
+midi_frame_dump (midi_frame_t *mf, int fd)
 {
 	if (fd > -1 && mf) {
 		for (int j = 0; j < mf->len; j++)

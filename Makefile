@@ -16,6 +16,7 @@ all: ${PROG}
 
 clean:
 	rm -f *.o ${PROG}
+	${MAKE} -C tests clean
 
 install: ${PROG}
 	mkdir -p ${DESTDIR}/bin
@@ -23,4 +24,5 @@ install: ${PROG}
 	mkdir -p ${MANDIR}
 	cp -f ${PROG}.8 ${MANDIR}
 	
-
+check:
+	${MAKE} -C tests

@@ -53,7 +53,7 @@ class MidiReader
 	virtual ~MidiReader ();
 
 	/* Get the version of the library as a 3-digits number (100, 101,..). */
-	int getVersion ();
+	static int getVersion ();
 
 	/* Add a MIDI-in file descriptor to the reader. Return false on failure.
 	 * If 'channel' is a value between 1 and 16, then the channel 'n' for
@@ -61,12 +61,25 @@ class MidiReader
 	 */
 	bool addSource (int fd, int channel);
 			
+	/* Same as other method "addSource" but using a file path that will be
+	 * opened. */
+	bool addSource (const char *path, int channel);
+
 	/* Remove a MIDI-in file descriptor from the reader. Return false on
 	 * failure. */
 	bool removeSource (int fd);
 
-	/* Set the file descriptor where to dump frames. */
-	void setDumpFd (int fd);
+	/* Set the file descriptor where to dump frames.
+	 * Returns false on error.
+	 * Dump file is closed when calling "close" method.
+	 */
+	bool setDumpFile (int fd);
+
+	/* Set the file where to dump frames. 'path' will be opened and
+	 * truncated if 'trunc' is true. Returns false on error.
+	 * Dump file is closed when calling "close" method.
+	 */
+	bool setDumpFile (const char *path, bool trunc);
 
 	/* Set a user callback function with optional argument. Note that when
 	 * using a callback, you should call regularly method "getNext" or
@@ -103,7 +116,7 @@ class MidiReader
 	bool update ();
 
 	/* Return next valid MIDI frame read by the reader, or NULL if none. */
-	MidiFrame& getNext ();
+	MidiFrame* getNext ();
 
 	/* Remove all recorded frames. */
 	void clearQueue ();
@@ -112,7 +125,7 @@ class MidiReader
 	 * false on error, for example if there was not enough room available
 	 * in the frame (but this should not occur often).
  	*/
-	bool expandFrame (MidiFrame& frame);
+	static bool expandFrame (MidiFrame& frame);
 };
 
 #endif /* MIDI_READER_HPP */

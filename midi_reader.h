@@ -150,13 +150,27 @@ midi_reader_init (midi_reader_t* reader, midi_reader_flags_t flags,
 bool
 midi_reader_add_source (midi_reader_t *reader, int fd, int channel);
 			
+/* Same as "midi_reader_add_source" but using a file path. */
+bool
+midi_reader_add_source_path (midi_reader_t *reader,
+				const char *path, int channel);
+
 /* Remove a MIDI-in file descriptor from the reader. Return false on failure. */
 bool
 midi_reader_remove_source (midi_reader_t *reader, int fd);
 
-/* Set the file descriptor where to dump frames. */
-void
+/* Set the file descriptor where to dump frames. Dump file will be closed if
+ * function "midi_reader_close" is called.
+ * Returns false on error.
+ */
+bool
 midi_reader_set_dump_fd (midi_reader_t *reader, int fd);
+
+/* Same as "midi_reader_set_dump_fd" but using a file path (file will be created
+ * and also truncated if "trunc" is true).
+ */
+bool
+midi_reader_set_dump_file (midi_reader_t *reader, const char *path, bool trunc);
 
 /* Set a user callback function with optional argument. Note that when using a
  * callback, you should call regularly "midi_reader_get_next" or
@@ -190,7 +204,7 @@ midi_frame_reset (midi_frame_t* mf);
 
 /* Dump the frame content. */
 void
-midi_frame_dump (int fd, midi_frame_t *mf);
+midi_frame_dump (midi_frame_t *mf, int fd);
 
 /* Return true if there is a MIDI frame that was read. Should be called
  * regularly to read new frames and store them in the internal buffer. */
