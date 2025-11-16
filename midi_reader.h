@@ -162,7 +162,8 @@ midi_reader_set_dump_fd (midi_reader_t *reader, int fd);
  * callback, you should call regularly "midi_reader_get_next" or
  * "midi_reader_clear_queue" so that the internal queue get not full.
  * That is, when a callback is set and a MIDI frame is validated, the callback
- * is invoked AND the frame is stored in the internal queue.
+ * is invoked and the frame will be stored in the internal queue and dump'ed
+ * if MIDIF_COMPLETE is returned. Else the frame is not stored nor dump'ed.
  * The callback occurs just before dumping the frame, so the data may be
  * properly changed.
  */
@@ -177,7 +178,7 @@ midi_reader_set_callback (midi_reader_t *reader,
 void
 midi_reader_close (midi_reader_t* reader);
 
-/* Returns -1 if the midi device is no more readable, 0 if there is no byte to
+/* Returns -1 if no midi device is readable, 0 if there is no byte to
  * read, else the count of MIDI-in devices having data to read from.
  */
 int

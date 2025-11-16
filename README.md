@@ -35,7 +35,13 @@ In the following one, a MIDI-in source channel translation is used and the resul
 
 ### Types
 
-midi_frame_state_t: return code of some functions (state of a MIDI frame).
+midi_frame_state_t: return code of some functions (state of a MIDI frame):
+- MIDIF_IOERROR: could not read data
+- MIDIF_NODATA: no byte read
+- MIDIF_ERROR: error, frame was reset
+- MIDIF_NEXT: waiting for next byte
+- MIDIF_COMPLETE: frame is complete
+- MIDIF_SKIPPED: frame complete but skipped
 
 midi_frame_t: MIDI frame data and length.
 
