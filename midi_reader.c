@@ -211,17 +211,22 @@ static void
 midi_reader_read (midi_reader_t *reader)
 {
 	int r;
-	char *buf;
+	midi_reader_source_t *s;
 
 	for (int i = 0; i < reader->nsources; i++) {
-		if (reader->sources[i].buf_len >= MIDI_READER_BUF_MAX ||
-			reader->sources[i].push_back > -1)
+		s = &reader->sources[i];
+		if (s->push_back > -1)
 			continue;
-		buf = (char*) reader->sources[i].buf;
-		r = read (reader->sources[i].fd, buf,
-			MIDI_READER_BUF_MAX - reader->sources[i].buf_len);
+		if (s->buf_offset >= s->buf_len) {
+			s->buf_len = 0;
+			s->buf_offset = 0;
+		}
+		if (s->buf_len >= MIDI_READER_BUF_MAX)
+			continue;
+		r = read (s->fd, s->buf + s->buf_len,
+				MIDI_READER_BUF_MAX - s->buf_len);
 		if (r > 0)
-			reader->sources[i].buf_len += r;
+			s->buf_len += r;
 	}
 }
 
@@ -229,25 +234,23 @@ static int
 midi_reader_get_byte (midi_reader_t *reader, int src)
 {
 	int r;
-	char *buf = (char*) reader->sources[src].buf;
+	midi_reader_source_t *s = &reader->sources[src];
 
-	/* see if requested source has a push-backed byte */
-	if (reader->sources[src].push_back > -1) {
-		r = reader->sources[src].push_back;
-		reader->sources[src].push_back = -1;
+	//dprintf (2, "pb=%i run=%i len=%i offset=%i\n",
+	//	s->push_back, s->running, s->buf_len, s->buf_offset);
+
+	if (s->push_back > -1) {
+		/* requested source has a push-backed byte */
+		r = s->push_back;
+		s->push_back = -1;
 		return (r);
 	}
-
-	/* see if requested source has a buffered byte */
-	if (reader->sources[src].buf_offset >= reader->sources[src].buf_len) {
-		reader->sources[src].buf_offset = 0;
-		reader->sources[src].buf_len = 0;
+	else if (s->buf_len > 0 && s->buf_offset < s->buf_len) {
+		/* requested source has a buffered byte */
+		return (s->buf[s->buf_offset++]);
 	}
-	else if (reader->sources[src].buf_len > 0 &&
-		reader->sources[src].buf_offset < reader->sources[src].buf_len)
-		return (buf[reader->sources[src].buf_offset++]);
-
-	return (-1);
+	else
+		return (-1);
 }
 
 void
@@ -277,7 +280,7 @@ midi_frame_process (midi_reader_t *reader, midi_frame_t *mf,
 		}
 	}
 	if (reader->flags & MIDIR_DEBUG) {
-		dprintf (2, "incoming frame%s ",
+		dprintf (2, "incoming frame%s",
 				skipped ? " (skipped): " : ": ");
 		midi_frame_dump (mf, 2);
 		dprintf (2, "\n");
@@ -331,31 +334,26 @@ midi_reader_close (midi_reader_t *reader)
 	}
 }
 
-static void
-midi_reader_reset_source_current (midi_reader_t *reader, int src)
-{
-	midi_frame_t *mf = &reader->sources[src].current;
-
-	midi_frame_reset (mf);
-	reader->sources[src].running = 0;
-	reader->sources[src].push_back = -1;
-}
-
 static midi_frame_state_t
-midi_reader_push_byte (midi_reader_t *reader, midi_reader_source_t *src, int b)
+midi_reader_push_byte (midi_reader_t *reader, midi_reader_source_t *src,
+			int data)
 {
 	int len;
 	midi_frame_t *mf = &src->current;
+	unsigned char b;
 
-	if (b < 0)
+	if (data < 0)
 		return (MIDIF_NODATA);
-	else if (b > 0xFF) {
+	else if (data > 0xFF) {
 		src->stats.errors++;
+		src->running = 0;
 		reader->total.errors++;
 		return (MIDIF_IOERROR);
 	}
+	b = (unsigned char) data;
 	if (mf->len == MIDI_FRAME_MAX) {
 		/* error, too long frame */
+		src->running = 0;
 		src->stats.errors++;
 		reader->total.errors++;
 		return (MIDIF_ERROR);
@@ -382,6 +380,7 @@ midi_reader_push_byte (midi_reader_t *reader, midi_reader_source_t *src, int b)
 	if ( ! (mf->data[0] & 0x80)) {
 		/* bad byte */
 		src->stats.errors++;
+		src->running = 0;
 		reader->total.errors++;
 		return (MIDIF_ERROR);
 	}
@@ -396,17 +395,6 @@ midi_reader_push_byte (midi_reader_t *reader, midi_reader_source_t *src, int b)
 		return (midi_frame_process (reader, mf, src));
 
 	return (MIDIF_NEXT);
-}
-
-static midi_frame_state_t
-midi_reader_update_source (midi_reader_t *reader, int src)
-{
-	int b;
-	midi_frame_state_t r;
-
-	b = midi_reader_get_byte (reader, src);
-	r = midi_reader_push_byte (reader, &reader->sources[src], b);
-	return (r);
 }
 
 int
@@ -469,7 +457,8 @@ midi_reader_update (midi_reader_t *reader)
 	static int start = -1;
 	midi_frame_state_t r;
 	midi_frame_t *current;
-	int src, i;
+	midi_reader_source_t *s;
+	int src, i, b;
 
 	if (reader == NULL)
 		return (false);
@@ -484,27 +473,31 @@ midi_reader_update (midi_reader_t *reader)
 		reader->frames.len = 0;
 		reader->frames.offset = 0;
 	}
-	++start;
-	if (start >= reader->nsources)
+	if (++start >= reader->nsources)
 		start = 0;
 	for (src = start, i = 0; i < reader->nsources; i++, src++) {
 		if (reader->frames.len == MIDI_READER_FRAMES_MAX)
 			break;
+		else
+			current = &reader->frames.frames[reader->frames.len];
 		if (src >= reader->nsources)
 			src = 0;
-		r = midi_reader_update_source (reader, src);
+
+		s = &reader->sources[src];
+		b = midi_reader_get_byte (reader, src);
+		r = midi_reader_push_byte (reader, &reader->sources[src], b);
+
 		switch (r) {
 		case MIDIF_COMPLETE:
-			current = &reader->frames.frames[reader->frames.len++];
-			memcpy (current, &reader->sources[src].current,
-				sizeof (midi_frame_t));
-			midi_reader_reset_source_current (reader, src);
+			memcpy (current, &s->current, sizeof (midi_frame_t));
+			midi_frame_reset (&s->current);
+			reader->frames.len++;
 			break;
 		case MIDIF_ERROR:
 		case MIDIF_IOERROR:
 		case MIDIF_SKIPPED:
 			midi_frame_reset (current);
-			midi_reader_reset_source_current (reader, src);
+			midi_frame_reset (&s->current);
 			break;
 		case MIDIF_NODATA:
 		case MIDIF_NEXT:
