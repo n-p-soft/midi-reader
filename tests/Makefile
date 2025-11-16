@@ -10,9 +10,9 @@ all: check
 
 cxxcheck: cxxcheck.cpp
 	${CXX} ${CFLAGS} -o ./cxxcheck cxxcheck.cpp ../MidiReader.cpp
-	./cxxcheck
 
 check: cxxcheck
+	./cxxcheck $$(pwd)
 
 clean:
 	rm -f *.o cxxcheck

@@ -162,3 +162,9 @@ MidiReader::getStats (int n, MidiReaderStats& stats)
 	return (midi_reader_get_stats (&this->reader, n, &stats));
 }
 
+void
+MidiReader::resetStats (int n)
+{
+	midi_reader_reset_stats (&this->reader, n);
+}
+

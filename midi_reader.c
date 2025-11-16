@@ -326,7 +326,7 @@ midi_frame_process (midi_reader_t *reader, midi_frame_t *mf,
 		if (reader->flags & MIDIR_DUMPHEX)
 			midi_frame_dump (mf, reader->dumpfd);
 		else
-			dprintf (reader->dumpfd, (char*) mf->data, mf->len);
+			write (reader->dumpfd, (char*) mf->data, mf->len);
 	}
 
 	/* store */
@@ -502,7 +502,6 @@ midi_reader_update (midi_reader_t *reader)
 		s = &reader->sources[src];
 		b = midi_reader_get_byte (reader, src);
 		r = midi_reader_push_byte (reader, &reader->sources[src], b);
-
 		switch (r) {
 		case MIDIF_COMPLETE:
 		case MIDIF_ERROR:
@@ -574,3 +573,18 @@ midi_reader_get_stats (midi_reader_t *reader, int n, midi_reader_stats_t *stats)
 		*stats = reader->sources[n].stats;
 	return (true);
 }
+
+void
+midi_reader_reset_stats (midi_reader_t *reader, int n)
+{
+	if (reader == NULL || n < -1 || n >= reader->nsources)
+		return;
+	else if (n == -1)
+		memset (&reader->total, 0, sizeof (midi_reader_stats_t));
+	else {
+		memset (&reader->sources[n].stats, 0,
+			sizeof (midi_reader_stats_t));
+	}
+
+}
+

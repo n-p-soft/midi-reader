@@ -185,6 +185,10 @@ Same as function "midi_frame_inject", with frame given as a sequence of bytes.
 
 Get statistics for one input device (parameter is 0..) or cumulated ones (-1).
 
+### midi_reader_reset_stats
+
+Reset the counters for nth input source (n=0..) or global ones (for -1).
+
 ## C++ API
 
 MidiReader.cpp and MidiReader.h files provide a convenient wrapper around C midi_reader_xxx functions, via the MidiReader class:
@@ -326,6 +330,10 @@ bytes.
 ### Method getStats (int n, MidiReaderStats& stats)
 
 Get the statistics for the nth input device (n=0..; or -1 for cumulated stats) into 'stats'.
+
+### Method resetStats (int n)
+
+Reset the counters for nth input source (n=0..) or global ones (for -1).
 
 ## Author
 

@@ -259,6 +259,10 @@ bool
 midi_reader_get_stats (midi_reader_t *reader,
 			int n, midi_reader_stats_t *stats);
 
+/* Reset statistics for nth source (n=0..) or global ones (n=-1). */
+void
+midi_reader_reset_stats (midi_reader_t *reader, int n);
+
 #ifdef __cplusplus
 } /* extern C */
 #endif

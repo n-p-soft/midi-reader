@@ -146,6 +146,10 @@ class MidiReader
 	 * Return false on error.
 	 */
 	bool getStats (int n, MidiReaderStats& stats);
+
+	/* Reset statistics for nth input source (0..; or -1 for global ones).
+	 */
+	void resetStats (int n);
 };
 
 #endif /* MIDI_READER_HPP */
