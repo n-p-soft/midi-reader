@@ -195,6 +195,50 @@ test7 (MidiReader* reader)
 		stats.skipped == 0 && stats.missed == 0);
 }
 
+static bool
+test8 (MidiReader* reader)
+{
+	MidiReaderStats stats;
+	char *p = getPath ("test8");
+	int n;
+	MidiFrame *mf;
+
+	reader->addSource (p, 0);
+	free (p);
+	for (n = 0; n < 100; n++) {
+		if (reader->update ()) {
+			mf = reader->getNext ();
+			if (mf == NULL)
+				break;
+		}
+	}
+	reader->getStats (-1, stats);
+	return (stats.read == 8 && stats.errors == 1 &&
+		stats.skipped == 0 && stats.missed == 0);
+}
+
+static bool
+test9 (MidiReader* reader)
+{
+	MidiReaderStats stats;
+	char *p = getPath ("test9");
+	int n;
+	MidiFrame *mf;
+
+	reader->addSource (p, 0);
+	free (p);
+	for (n = 0; n < 100; n++) {
+		if (reader->update ()) {
+			mf = reader->getNext ();
+			if (mf == NULL)
+				break;
+		}
+	}
+	reader->getStats (-1, stats);
+	return (stats.read == 4 && stats.errors == 0 &&
+		stats.skipped == 0 && stats.missed == 0);
+}
+
 int main (int argc, char** argv)
 {
 	MidiReader* reader;
@@ -216,6 +260,10 @@ int main (int argc, char** argv)
 		{ test6, MIDIR_EXPAND, NULL },
 		/* merge */
 		{ test7, MIDIR_NONE,  NULL },
+		/* incomplete frame */
+		{ test8, MIDIR_NONE,  NULL },
+		/* sysex frame */
+		{ test9, MIDIR_NONE,  NULL },
 		/* end */
 		{ NULL, MIDIR_NONE, NULL }
 	};
