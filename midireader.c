@@ -85,7 +85,6 @@ int
 main(int argc, char **argv)
 {
 	int c;
-	int fd;
 	int expand = 0;
 	midi_reader_flags_t flags = 0;
 	unsigned char to_skip[256];
@@ -96,6 +95,7 @@ main(int argc, char **argv)
 	int dump_hex = 0;
 	int debug_mode = 0;
 	int nsrc = 0;
+	int dcmds = 0;
 
 	to_skip[0] = 0;
 	while ((c = getopt (argc, argv, "d:D:hgxf:m:M:")) != -1) {
@@ -124,10 +124,16 @@ main(int argc, char **argv)
 			to_skip[skipped++] = (unsigned char) l;
 			break;
 		case 'M':
+			if (dcmds)
+				errx (EX_USAGE, "Too many dump commands.\n");
+			dcmds++;
 			dump_hex = 1;
-			/* fallthru */
+			dump_file = strdup (optarg);
+			break;
 		case 'm':
-			free (dump_file);
+			if (dcmds)
+				errx (EX_USAGE, "Too many dump commands.\n");
+			dcmds++;
 			dump_file = strdup (optarg);
 			break;
 		case 'h':
@@ -139,6 +145,8 @@ main(int argc, char **argv)
 	}
 	if (nsrc == 0)
 		usage ("Missing MIDI-in device.\n");
+	if (dcmds == 0 && debug_mode == 0)
+		usage ("No command given.\n");
 
 	/* MIDI reader setup */
 	if (debug_mode)
@@ -149,23 +157,24 @@ main(int argc, char **argv)
 		flags += MIDIR_DUMPHEX;
 	midi_reader_init (&reader, flags, skipped ? to_skip : NULL);
 	if (dump_file) {
-		fd = get_fd (dump_file, O_CREAT | O_TRUNC | O_NONBLOCK);
+		if ( ! midi_reader_set_dump_file (&reader, dump_file, true))
+			errx (EX_UNAVAILABLE, "Unable to create dump file.\n");
 		free (dump_file);
-		midi_reader_set_dump_fd (&reader, fd);
 	}
 
 	/* second pass for input devices */
 	optind = 1;
 	while ((c = getopt (argc, argv, "d:hgxf:m:M:")) != -1) {
 		if (c == 'd') {
-			fd = get_fd (optarg, O_RDONLY | O_NONBLOCK);
-			if ( ! midi_reader_add_source (&reader, fd, 0)) {
+			if ( ! midi_reader_add_source_path (&reader,
+								optarg, 0)) {
 				errx (EX_UNAVAILABLE, "Unable to add source "
 					"device '%s'.\n", optarg);
 			}
 		}
 		else if (c == 'D') {
 			char *p = strchr (optarg, ',');
+			int fd;
 
 			if (p == NULL)
 				errx (EX_USAGE, "Bad argument to -D");
