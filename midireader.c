@@ -157,7 +157,9 @@ main(int argc, char **argv)
 		flags += MIDIR_DUMPHEX;
 	midi_reader_init (&reader, flags, skipped ? to_skip : NULL);
 	if (dump_file) {
-		if ( ! midi_reader_set_dump_file (&reader, dump_file, true))
+		int fd = get_fd (dump_file, O_CREAT | O_TRUNC | O_WRONLY);
+
+		if ( ! midi_reader_set_dump_fd (&reader, fd))
 			errx (EX_UNAVAILABLE, "Unable to create dump file.\n");
 		free (dump_file);
 	}
