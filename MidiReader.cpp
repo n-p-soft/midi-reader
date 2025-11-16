@@ -24,6 +24,7 @@
  * SUCH DAMAGE.
  */
 
+#include <stdarg.h>
 #include "MidiReader.h"
 
 extern "C" {
@@ -136,6 +137,23 @@ int
 MidiReader::inject (MidiFrame& frame)
 {
 	return (midi_reader_inject (&this->reader, &frame));
+}
+
+int
+MidiReader::inject (int n, ...)
+{
+	va_list va;
+	MidiFrame f;
+
+	if (n <= 0 || n > MIDI_FRAME_MAX)
+		return (0);
+	resetFrame (f);
+	va_start (va, n);
+	for (int i = 0; i < n; i++)
+		f.data[i] = va_arg (va, int);
+	f.len = n;
+	va_end (va);
+	return (midi_reader_inject (&this->reader, &f));
 }
 
 bool

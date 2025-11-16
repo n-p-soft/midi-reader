@@ -159,6 +159,18 @@ Remove all frames already read and stored in the internal queue, but not the cur
 
 Expand a running-status MIDI frame (0x90 a b c d -> 0x90 a b 0x90 c d for example). Does nothing for non running-status ones. May return false on error, for example if there was not enough room available into the frame, but this should not occur very often.
 
+### midi_frame_inject
+
+Inject a MIDI frame that will be processed immediately.
+Beware that the frame will appear when calling "midi_reader_get_next" and
+thru the user callback, if any.
+Return the count of bytes processed. May be less than the length of the
+frame in case or error (erroneous frame, internal queue is full, ..).
+
+### midi_frame_inject_bytes
+
+Same as function "midi_frame_inject", with frame given as a sequence of bytes.
+
 ## C++ API
 
 MidiReader.cpp and MidiReader.h files provide a convenient wrapper around C midi_reader_xxx functions, via the MidiReader class:
@@ -281,6 +293,19 @@ Remove all recorded frames.
 Expand given MIDI frame if it is a running status one. May return
 false on error, for example if there was not enough room available
 in the frame (but this should not occur often).
+
+### Method inject (MidiFrame& frame)
+
+Inject a MIDI frame that will be processed immediately.
+Beware that the frame will appear when calling "midi_reader_get_next" and
+thru the user callback, if any.
+Return the count of bytes processed. May be less than the length of the
+frame in case or error (erroneous frame, internal queue is full, ..).
+
+### Method inject (int n, ...)
+
+Same as other method "inject", the frame being given as a sequence of 'n'
+bytes.
 
 ## Author
 

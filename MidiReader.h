@@ -137,6 +137,11 @@ class MidiReader
  	 */
 	int inject (MidiFrame& frame);
 
+	/* Inject a frame of 'n' bytes.
+	 * See other method "inject" for details.
+	 */
+	int inject (int n, ...);
+
 	/* Get statistics for nth input source (0..; or -1 for cumulated).
 	 * Return false on error.
 	 */

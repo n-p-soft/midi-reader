@@ -29,6 +29,7 @@
 #include <unistd.h>
 #include <poll.h>
 #include <string.h>
+#include <stdarg.h>
 #include "midi_reader.h"
 
 int
@@ -434,6 +435,23 @@ midi_reader_inject (midi_reader_t *reader, midi_frame_t *mf)
 	if (src.running != 0)
 		midi_reader_push_byte (reader, &src, 0xfe);
 	return (i);
+}
+
+int
+midi_reader_inject_bytes (midi_reader_t *reader, int n, ...)
+{
+	midi_frame_t f;
+	va_list va;
+
+	if (reader == NULL || n <= 0 || n > MIDI_FRAME_MAX)
+		return (0);
+	midi_frame_reset (&f);
+	va_start (va, n);
+	for (int i = 0; i < n; i++)
+		f.data[i] = va_arg (va, int);
+	va_end (va);
+	f.len = n;
+	return (midi_reader_inject (reader, &f));
 }
 
 void

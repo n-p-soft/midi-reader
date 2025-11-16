@@ -20,17 +20,12 @@ callback (MidiFrame *mf, void *userData)
 int main (int argc, char** argv)
 {
 	MidiReader* reader;
-	MidiFrame f;
 	MidiReaderStats stats;
 	int n = 0;
 
 	reader = new MidiReader (MIDIR_EXPAND, 0);
 	reader->setCallback (callback, &n);
-	f.len = 3;
-	f.data[0] = 0x90;
-	f.data[1] = 0x50;
-	f.data[2] = 0x10;
-	reader->inject (f);
+	reader->inject (3, 0x90, 0x50, 0x10);
 	reader->getStats (-1, stats);
 	delete (reader);
 

@@ -217,6 +217,12 @@ midi_reader_poll (midi_reader_t* reader);
 int
 midi_reader_inject (midi_reader_t *reader, midi_frame_t *mf);
 
+/* Inject "n" bytes that will be processed immediately.
+ * See "midi_reader_inject" for more details.
+ */
+int
+midi_reader_inject_bytes (midi_reader_t *reader, int n, ...);
+
 /* Reset a MIDI frame. */
 void
 midi_frame_reset (midi_frame_t* mf);
