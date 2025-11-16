@@ -198,6 +198,15 @@ midi_reader_close (midi_reader_t* reader);
 int
 midi_reader_poll (midi_reader_t* reader);
 
+/* Inject a MIDI frame that will be processed immediately.
+ * Beware that the frame will appear when calling "midi_reader_get_next" and
+ * thru the user callback, if any.
+ * Return the count of bytes processed. May be less than the length of the
+ * frame in case or error (erroneous frame, internal queue is full, ..).
+ */
+int
+midi_reader_inject (midi_reader_t *reader, midi_frame_t *mf);
+
 /* Reset a MIDI frame. */
 void
 midi_frame_reset (midi_frame_t* mf);

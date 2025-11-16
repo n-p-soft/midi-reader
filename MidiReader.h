@@ -126,6 +126,15 @@ class MidiReader
 	 * in the frame (but this should not occur often).
  	*/
 	static bool expandFrame (MidiFrame& frame);
+
+	/* Inject a MIDI frame that will be processed immediately.
+	 * Beware that the frame will appear when calling "getNext" and thru
+	 * the user callback, if any.
+	 * Return the count of bytes processed. May be less than the length of
+	 * the frame in case or error (erroneous frame, internal queue is full,
+	 * ..).
+ 	 */
+	int inject (MidiFrame& frame);
 };
 
 #endif /* MIDI_READER_HPP */

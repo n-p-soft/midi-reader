@@ -132,3 +132,9 @@ MidiReader::expandFrame (MidiFrame& frame)
 	return (midi_frame_expand_running (&frame));
 }
 
+int
+MidiReader::inject (MidiFrame& frame)
+{
+	return (midi_reader_inject (&this->reader, &frame));
+}
+
