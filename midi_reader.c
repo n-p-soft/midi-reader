@@ -347,14 +347,11 @@ midi_frame_process (midi_reader_t *reader, midi_frame_t *mf,
 	}
 
 	/* running-status expansion ? */
-	if (mf->data[0] < 0x80 || mf->data[0] > 0xef || mf->len == 3)
+	if ( ! (reader->flags & MIDIR_EXPAND) ||
+		(mf->data[0] < 0x80 || mf->data[0] > 0xef || mf->len == 3))
 		return (midi_reader_push_frame (reader, mf, src));
 	else if ((mf->len - 1) % 2)
 		return (MIDIF_ERROR);
-	else if (mf->len + (mf->len - 1) / 2 > MIDI_FRAME_MAX) {
-		/* too long to expand, send as it */
-		return (midi_reader_push_frame (reader, mf, src));
-	}
 	else {
 		int i;
 		midi_frame_t f;
