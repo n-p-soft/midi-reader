@@ -17,7 +17,7 @@ midi-reader is a C/C++ unit used to read and parse MIDI frames coming from a fil
 
 ## Notes
 
-- Current version is 103 (November, 2025).
+- Current version is 104 (November, 2025).
 - Supported operating systems: BSD, Linux.
 - License: BSD 2-clauses.
 - This library is not thread-safe for now, that is, one MIDI reader can only be used by one thread at a time.
@@ -165,10 +165,6 @@ Return the next valid MIDI frame read by the reader, or NULL if none.
 
 Remove all frames already read and stored in the internal queue, but not the current being parsed, if any.
 
-### midi_frame_expand_running
-
-Expand a running-status MIDI frame (0x90 a b c d -> 0x90 a b 0x90 c d for example). Does nothing for non running-status ones. May return false on error, for example if there was not enough room available into the frame, but this should not occur very often.
-
 ### midi_frame_inject
 
 Inject a MIDI frame that will be processed immediately.
@@ -308,12 +304,6 @@ Return a pointer to next valid MIDI frame read by the reader, or NULL if none.
 ### Method clearQueue ()
 
 Remove all recorded frames.
-
-### Method expandFrame (MidiFrame& frame) (static)
-
-Expand given MIDI frame if it is a running status one. May return
-false on error, for example if there was not enough room available
-in the frame (but this should not occur often).
 
 ### Method inject (MidiFrame& frame)
 

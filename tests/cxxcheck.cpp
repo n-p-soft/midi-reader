@@ -155,16 +155,21 @@ test6 (MidiReader* reader)
 	reader->inject (1, 0xfe);
 	for (int n = 0; n < 10; n++)
 		reader->update ();
-	res &= reader->available () == 3;
+	res &= reader->available () == 4;
 	mf = reader->getNext ();
 	if (mf == NULL || mf->len != 1)
 		res = false;
 	mf = reader->getNext ();
-	if (mf == NULL || mf->len != 6 || mf->data[0] != 0x90 ||
-		mf->data[1] != 0x50 || mf->data[2] != 0x10 ||
-		mf->data[3] != 0x90 || mf->data[4] != 0x51 ||
-		mf->data[5] != 0x20)
+	if (mf == NULL || mf->len != 3 || mf->data[0] != 0x90 ||
+		mf->data[1] != 0x50 || mf->data[2] != 0x10)
 		res = false;
+	else {
+		mf = reader->getNext ();
+		if (mf == NULL || mf->len != 3 ||
+			mf->data[0] != 0x90 || mf->data[1] != 0x51 ||
+			mf->data[2] != 0x20)
+			res = false;
+	}
 	mf = reader->getNext ();
 	if (mf == NULL || mf->len != 1)
 		res = false;
